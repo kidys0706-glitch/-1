@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>얼굴 표정 평가 과제</title>
+<style>
+:root{color-scheme:light;--ink:#18312f;--muted:#4d6764;--edge:#cbdad5;--green:#195c50;--paper:#fff;--ground:#edf4f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.6 system-ui,"Malgun Gothic",sans-serif}
+main{max-width:700px;margin:auto;padding:28px 14px 48px}
+h1{font-size:clamp(1.45rem,4vw,2rem);margin:0 0 18px;letter-spacing:-.035em}
+h2{font-size:1.2rem;margin:0 0 10px}
+p{margin:8px 0 15px}
+.panel{background:var(--paper);border:1px solid var(--edge);border-radius:18px;padding:clamp(15px,4vw,28px);box-shadow:0 8px 28px #2340340c}
+label,legend{font-weight:650}
+small,.muted{color:var(--muted)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+button{font:inherit;font-weight:700;color:white;background:var(--green);border:0;border-radius:9px;padding:11px 17px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid #2c7f6e;outline-offset:3px}
+input[type=text],input[type=file]{width:100%;font:inherit;padding:8px;border:1px solid var(--edge);border-radius:8px}
+#code{text-transform:none;margin:5px 0 12px}
+.consent{display:flex;align-items:baseline;gap:9px;margin-bottom:17px}
+.consent input{accent-color:var(--green)}
+details{margin:14px 0;padding:12px;background:#f2f7f4;border-radius:9px}
+summary{cursor:pointer;font-weight:650}
+.topline{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;color:var(--muted)}
+progress{width:100%;accent-color:var(--green);height:9px}
+#photo{display:block;margin:13px auto 19px;width:min(100%,260px);aspect-ratio:1;object-fit:contain;background:#f4f6f4;border-radius:11px}
+.anchors{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--muted);margin:5px 0}
+.ratings{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ratings label{position:relative;display:block;text-align:center;cursor:pointer}
+.ratings input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.ratings span{display:block;border:1px solid var(--edge);border-radius:7px;padding:5px 0;min-height:38px}
+.ratings input:checked+span{background:var(--green);color:white;border-color:var(--green)}
+.ratings input:focus-visible+span{outline:3px solid #2c7f6e;outline-offset:2px}
+.emotions{margin-top:18px;padding-top:14px;border-top:1px solid var(--edge)}
+.emotion-row{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:6px;margin:5px 0}
+.emotion-row fieldset{display:contents}
+.emotion-row legend{float:left;font-size:.9rem;align-self:center}
+.actions{margin-top:19px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.error{color:#9d2828;margin:5px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>얼굴 표정 평가 과제</h1>
+<section id="intro" class="panel">
+<h2>참여 안내</h2>
+<p>얼굴 사진 36장을 한 장씩 보고, 각 얼굴의 친숙성과 여섯 정서의 강도를 평가합니다. 여러 정서에 같은 점수를 줄 수 있습니다. 참여는 자발적이며 과제 중 언제든 중단할 수 있습니다.</p>
+<details id="setup" open>
+<summary>연구자용 사진 불러오기</summary>
+<p class="muted">압축을 푼 뒤 <code>private-stimuli</code> 폴더 안의 사진 36장을 한꺼번에 선택하세요. 선택한 사진은 이 브라우저에서 표시됩니다.</p>
+<label for="photos">사진 파일</label>
+<input id="photos" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+<p id="photo-status" class="muted" role="status">사진 36장을 선택해 주세요.</p>
+</details>
+<form id="start">
+<label for="code">참가자 코드</label>
+<input id="code" maxlength="40" type="text" autocomplete="off" required placeholder="예: P001">
+<label class="consent"><input id="consent" type="checkbox" required> 안내를 읽었으며 자발적으로 참여하는 데 동의합니다.</label>
+<button id="start-button" disabled>평가 시작</button>
+</form>
+</section>
+<section id="trial" class="panel" hidden>
+<div class="topline"><span id="position" tabindex="-1"></span><span id="stimulus"></span></div>
+<progress id="progress" max="36" value="0" aria-label="완료한 사진 수"></progress>
+<img id="photo" alt="평가할 얼굴 사진" width="260" height="260">
+<form id="ratings">
+<div id="familiar"></div>
+<div class="emotions">
+<h2>이 얼굴 표정에서 다음 정서가 각각 얼마나 강하게 느껴집니까?</h2>
+<div class="anchors"><span>1 전혀 느껴지지 않는다</span><span>7 매우 강하게 느껴진다</span></div>
+<div id="emotions"></div>
+</div>
+<p id="trial-status" class="error" role="status"></p>
+<div class="actions"><small>각 항목에서 한 점수를 선택해 주세요.</small><button id="next" type="submit">다음</button></div>
+</form>
+</section>
+<section id="done" class="panel" hidden>
+<h2 id="done-title" tabindex="-1">평가를 마쳤습니다</h2>
+<p>36장에 모두 응답했습니다. 아래 버튼을 눌러 CSV 파일을 저장해 주세요.</p>
+<button id="download">응답 CSV 다운로드</button>
+</section>
+</main>
+<script>
+'use strict';
+const ids = Array.from({length: 36}, (_, i) => 'S' + String(i + 1).padStart(3, '0'));
+const emotions = ['기쁨', '슬픔', '분노', '공포', '혐오', '놀람'];
+const fields = ['친숙성', ...emotions];
+const byId = id => document.getElementById(id);
+let photos = new Map(), order = [], responses = [], participant = '', cursor = 0, checking = 0;
+
+function shuffle(items) {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+function verifyImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = resolve;
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+byId('photos').addEventListener('change', async ({target}) => {
+  const attempt = ++checking;
+  byId('start-button').disabled = true;
+  for (const url of photos.values()) URL.revokeObjectURL(url);
+  photos = new Map();
+  const selected = new Map();
+  try {
+    for (const file of target.files) {
+      const id = file.name.match(/^(S\d{3})\.(png|jpe?g|webp)$/i)?.[1].toUpperCase();
+      if (!ids.includes(id) || selected.has(id)) throw Error('S001~S036 사진을 중복 없이 선택해 주세요.');
+      selected.set(id, URL.createObjectURL(file));
+    }
+    if (selected.size !== ids.length) throw Error('사진 36장이 필요합니다. 현재 ' + selected.size + '장입니다.');
+    byId('photo-status').textContent = '사진을 확인하고 있습니다.';
+    try { await Promise.all([...selected.values()].map(verifyImage)); }
+    catch { throw Error('열리지 않는 사진이 있습니다. 파일을 다시 확인해 주세요.'); }
+    if (attempt !== checking) {
+      for (const url of selected.values()) URL.revokeObjectURL(url);
+      return;
+    }
+    photos = selected;
+    byId('photo-status').textContent = '사진 36장을 불러왔습니다.';
+    byId('start-button').disabled = false;
+  } catch (error) {
+    for (const url of selected.values()) URL.revokeObjectURL(url);
+    if (attempt === checking) byId('photo-status').textContent = error.message;
+  }
+});
+
+function scale(name, title, anchors) {
+  const fieldset = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = title;
+  fieldset.append(legend);
+  if (anchors) {
+    const notes = document.createElement('div');
+    notes.className = 'anchors';
+    for (const note of anchors) {
+      const span = document.createElement('span');
+      span.textContent = note;
+      notes.append(span);
+    }
+    fieldset.append(notes);
+  }
+  const options = document.createElement('div');
+  options.className = 'ratings';
+  for (let point = 1; point <= 7; point++) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = name;
+    input.value = point;
+    input.required = true;
+    input.setAttribute('aria-label', point + '점');
+    const value = document.createElement('span');
+    value.textContent = point;
+    label.append(input, value);
+    options.append(label);
+  }
+  fieldset.append(options);
+  return fieldset;
+}
+byId('familiar').append(scale('친숙성', '이 사진 속 인물의 얼굴이 얼마나 친숙하게 느껴집니까?', ['1 전혀 친숙하지 않다', '7 매우 친숙하다']));
+for (const emotion of emotions) {
+  const row = document.createElement('div');
+  row.className = 'emotion-row';
+  row.append(scale(emotion, emotion));
+  byId('emotions').append(row);
+}
+
+function renderTrial() {
+  byId('ratings').reset();
+  byId('trial-status').textContent = '';
+  byId('position').textContent = (cursor + 1) + ' / ' + order.length;
+  byId('progress').value = cursor;
+  byId('stimulus').textContent = order[cursor];
+  byId('photo').src = photos.get(order[cursor]);
+  byId('next').textContent = cursor === order.length - 1 ? '평가 완료' : '다음';
+  window.scrollTo(0, 0);
+  byId('position').focus();
+}
+
+byId('start').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = byId('code');
+  participant = input.value.trim();
+  if (!participant) {
+    input.setCustomValidity('참가자 코드를 입력해 주세요.');
+    input.reportValidity();
+    return;
+  }
+  if (photos.size !== ids.length || !byId('consent').checked) return;
+  order = shuffle(ids);
+  byId('intro').hidden = true;
+  byId('trial').hidden = false;
+  renderTrial();
+});
+byId('code').addEventListener('input', event => event.target.setCustomValidity(''));
+
+byId('ratings').addEventListener('submit', event => {
+  event.preventDefault();
+  if (cursor >= order.length) return;
+  const data = new FormData(event.currentTarget);
+  if (fields.some(name => !data.has(name))) return;
+  const ratings = fields.map(name => Number(data.get(name)));
+  const idx = ids.indexOf(order[cursor]);
+  const goal = emotions[Math.floor((idx % 18) / 3)];
+  responses.push([
+    participant, cursor + 1, order[cursor], idx < 18 ? '낯선' : '친숙',
+    goal, (idx % 3) + 1, ...ratings
+  ]);
+  cursor++;
+  if (cursor < order.length) {
+    renderTrial();
+  } else {
+    byId('trial').hidden = true;
+    byId('done').hidden = false;
+    window.scrollTo(0, 0);
+    byId('done-title').focus();
+  }
+});
+
+function csvCell(value) {
+  let text = String(value);
+  if (/^[\s]*[=+\-@]|^[\t\r\n]/.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"','""') + '"';
+}
+
+byId('download').addEventListener('click', () => {
+  const headers = ['참가자 코드', '제시 순서', '사진 ID', '친숙성 조건', '의도 정서', '표정 버전', ...fields];
+  const csv = [headers, ...responses].map(row => row.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'emotion-ratings-' + (participant.replace(/[^\p{L}\p{N}_-]/gu, '_') || 'participant') + '.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+</script>
+</body>
+</html>
