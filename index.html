@@ -111,6 +111,37 @@ function verifyImage(url) {
   });
 }
 
+function balancedOrder() {
+  const conditions = Array.from({length: 12}, (_, index) => ({
+    face: Math.floor(index / 6),
+    emotion: index % 6,
+    photos: shuffle(ids.slice(index * 3, index * 3 + 3))
+  }));
+  const result = [];
+  let lastFace = -1, lastEmotion = -1, runLength = 0;
+
+  for (let block = 0; block < 3; block++) {
+    function arrange(remaining, face, emotion, run) {
+      if (!remaining.length) return [];
+      for (const next of shuffle(remaining)) {
+        if (next.emotion === emotion || (next.face === face && run >= 2)) continue;
+        const rest = arrange(remaining.filter(item => item !== next),
+          next.face, next.emotion, next.face === face ? run + 1 : 1);
+        if (rest) return [next, ...rest];
+      }
+      return null;
+    }
+    const blockOrder = arrange(conditions, lastFace, lastEmotion, runLength);
+    for (const item of blockOrder) {
+      result.push(item.photos[block]);
+      runLength = item.face === lastFace ? runLength + 1 : 1;
+      lastFace = item.face;
+      lastEmotion = item.emotion;
+    }
+  }
+  return result;
+}
+
 byId('photos').addEventListener('change', async ({target}) => {
   const attempt = ++checking;
   byId('start-button').disabled = true;
@@ -203,7 +234,7 @@ byId('start').addEventListener('submit', event => {
     return;
   }
   if (photos.size !== ids.length || !byId('consent').checked) return;
-  order = shuffle(ids);
+  order = balancedOrder();
   byId('intro').hidden = true;
   byId('trial').hidden = false;
   renderTrial();
